@@ -19,4 +19,4 @@ CHANNELS = [
     {"name": "Aakash Gupta (Product Growth)", "id": "UCsHBhXybRz2CCfpU0hWp7ow"},
 ]
 
-HOURS_LOOKBACK = 24
+HOURS_LOOKBACK = 48
