@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Morning Briefing</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f0f0f;
+      color: #e8e8e8;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    header {
+      max-width: 800px;
+      margin: 0 auto 2.5rem;
+      border-bottom: 1px solid #222;
+      padding-bottom: 1.5rem;
+    }
+
+    .date-label {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #555;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+
+    .meta {
+      font-size: 13px;
+      color: #444;
+    }
+
+    .meta span {
+      color: #666;
+      margin-right: 16px;
+    }
+
+    .cards {
+      max-width: 800px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .card {
+      background: #161616;
+      border: 1px solid #222;
+      border-radius: 12px;
+      padding: 1.75rem;
+      transition: border-color 0.2s;
+    }
+
+    .card:hover { border-color: #333; }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1.25rem;
+      gap: 1rem;
+    }
+
+    .channel-badge {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #888;
+      background: #1e1e1e;
+      border: 1px solid #2a2a2a;
+      padding: 3px 10px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: #fff;
+      line-height: 1.4;
+      margin-bottom: 0.25rem;
+    }
+
+    .card-time {
+      font-size: 12px;
+      color: #444;
+    }
+
+    .summary {
+      font-size: 14px;
+      line-height: 1.75;
+      color: #bbb;
+    }
+
+    .summary strong {
+      color: #e8e8e8;
+      font-weight: 500;
+      display: block;
+      margin-top: 1rem;
+      margin-bottom: 2px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #555;
+    }
+
+    .summary strong:first-child { margin-top: 0; }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid #1e1e1e;
+    }
+
+    .eval-scores {
+      display: flex;
+      gap: 12px;
+    }
+
+    .eval-pill {
+      font-size: 11px;
+      color: #555;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .eval-pill .score {
+      color: #888;
+      font-weight: 500;
+    }
+
+    .watch-link {
+      font-size: 12px;
+      color: #555;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: color 0.2s;
+    }
+
+    .watch-link:hover { color: #aaa; }
+
+    .empty {
+      max-width: 800px;
+      margin: 4rem auto;
+      text-align: center;
+      color: #444;
+      font-size: 15px;
+    }
+
+    .loading {
+      max-width: 800px;
+      margin: 4rem auto;
+      text-align: center;
+      color: #444;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="date-label">Daily Briefing</div>
+  <h1>Morning Intelligence</h1>
+  <div class="meta" id="meta">Loading...</div>
+</header>
+
+<div class="cards" id="cards">
+  <div class="loading">Fetching briefing...</div>
+</div>
+
+<script>
+  function timeAgo(dateStr) {
+    const diff = Math.floor((Date.now() - new Date(dateStr)) / 60000);
+    if (diff < 60) return `${diff}m ago`;
+    if (diff < 1440) return `${Math.floor(diff/60)}h ago`;
+    return `${Math.floor(diff/1440)}d ago`;
+  }
+
+  function parseEval(evalStr) {
+    const scores = {};
+    if (!evalStr) return scores;
+    evalStr.split('\n').forEach(line => {
+      const [key, val] = line.split(':');
+      if (key && val && key.trim() !== 'verdict') {
+        scores[key.trim()] = val.trim();
+      }
+    });
+    return scores;
+  }
+
+  function renderSummary(text) {
+    return text
+      .replace(/\*\*What was discussed\*\*/g, '<strong>What was discussed</strong>')
+      .replace(/\*\*Why it matters\*\*/g, '<strong>Why it matters</strong>')
+      .replace(/\*\*Key takeaway\*\*/g, '<strong>Key takeaway</strong>');
+  }
+
+  async function loadBriefing() {
+    try {
+      const res = await fetch('briefing.json');
+      const data = await res.json();
+
+      document.getElementById('meta').innerHTML =
+        `<span>${data.date}</span><span>${data.summaries.length} briefings · ${data.total_videos} videos scanned</span>`;
+
+      const cards = document.getElementById('cards');
+
+      if (!data.summaries.length) {
+        cards.innerHTML = '<div class="empty">No new videos found in the last 24 hours.</div>';
+        return;
+      }
+
+      cards.innerHTML = data.summaries.map(item => {
+        const scores = parseEval(item.eval);
+        return `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">${item.title}</div>
+                <div class="card-time">${timeAgo(item.published)}</div>
+              </div>
+              <span class="channel-badge">${item.channel}</span>
+            </div>
+            <div class="summary">${renderSummary(item.summary)}</div>
+            <div class="card-footer">
+              <div class="eval-scores">
+                ${Object.entries(scores).map(([k,v]) =>
+                  `<div class="eval-pill">${k} <span class="score">${v}/5</span></div>`
+                ).join('')}
+              </div>
+              <a class="watch-link" href="${item.url}" target="_blank">
+                Watch ↗
+              </a>
+            </div>
+          </div>`;
+      }).join('');
+
+    } catch(e) {
+      document.getElementById('cards').innerHTML =
+        '<div class="empty">Run the agent first to generate a briefing.</div>';
+    }
+  }
+
+  loadBriefing();
+</script>
+</body>
+</html>
